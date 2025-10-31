@@ -1,0 +1,745 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dog Health Monitoring Dashboard</title>
+    
+    <!-- Tailwind CSS for styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts: Poppins -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Chart.js for graphs -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
+
+
+    <style>
+        /* Custom styles for the page */
+        body {
+            font-family: 'Poppins', sans-serif;
+            /* Enhanced background gradient inspired by user image */
+            background: radial-gradient(ellipse at top, #1e3a8a 0%, #0c1a3e 50%, #020617 100%);
+            overflow: hidden; /* Critical for the scroll-free experience */
+        }
+
+        /* Animations */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: scale(0.98) translateY(10px); }
+            to { opacity: 1; transform: scale(1) translateY(0); }
+        }
+        @keyframes beat {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.25); }
+        }
+        @keyframes rotate {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+        @keyframes drift {
+            0% { transform: translateX(-10px); }
+            50% { transform: translateX(10px); }
+            100% { transform: translateX(-10px); }
+        }
+        @keyframes ripple {
+            0% { transform: scale(1); opacity: 0.7; }
+            50% { transform: scale(1.3); opacity: 0.3; }
+            100% { transform: scale(1); opacity: 0.7; }
+        }
+        
+        .card { animation: fadeIn 0.6s ease-out forwards; opacity: 0; }
+        .heart-beat { animation: beat 1.5s infinite ease-in-out; }
+        .sun-rotate { animation: rotate 20s linear infinite; transform-origin: center; }
+        .cloud-drift { animation: drift 8s ease-in-out infinite; }
+        .spo2-ripple { animation: ripple 2s ease-in-out infinite; }
+
+        /* Staggered animation delays */
+        .card-delay-1 { animation-delay: 0.1s; }
+        .card-delay-2 { animation-delay: 0.2s; }
+        .card-delay-3 { animation-delay: 0.3s; }
+        .card-delay-4 { animation-delay: 0.4s; }
+        
+        /* Custom styles for select dropdown */
+        .custom-select {
+            background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%239ca3af' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e");
+            background-position: right 0.5rem center;
+            background-repeat: no-repeat;
+            background-size: 1.5em 1.5em;
+            padding-right: 2.5rem;
+            -webkit-appearance: none;
+            -moz-appearance: none;
+            appearance: none;
+        }
+
+        /* Hover effect for parameter cards */
+        .parameter-card {
+            transition: transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out;
+        }
+
+        .parameter-card:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 20px rgba(88, 150, 255, 0.3);
+        }
+    </style>
+</head>
+<body class="h-screen w-screen p-4 lg:p-6 text-gray-200 flex gap-6">
+
+    <!-- Left Column: Dog Profile -->
+    <aside class="flex flex-col gap-4 w-full max-w-xs">
+        <div class="card card-delay-1 flex flex-col gap-4 bg-slate-800/50 rounded-2xl p-6 h-full">
+            <div class="flex justify-between items-center">
+                 <h2 class="text-xl font-bold text-white">About Me</h2>
+                 <div>
+                    <button id="editButton" class="text-sm text-sky-400 hover:text-sky-300 transition">Edit</button>
+                    <button id="saveButton" class="text-sm text-green-400 hover:text-green-300 transition hidden">Save</button>
+                 </div>
+            </div>
+            <div class="text-center relative">
+                <img id="dogImage" src="https://placehold.co/128x128/f97316/ffffff?text=Tom" alt="Dog Profile Picture" class="w-24 h-24 mx-auto rounded-full object-cover border-4 border-slate-700 shadow-lg cursor-pointer transition transform hover:scale-105">
+                <input type="file" id="imageUpload" class="hidden" accept="image/*">
+                <button id="uploadButton" class="absolute bottom-0 right-[calc(50%-48px)] translate-x-1/2 bg-slate-900/50 rounded-full p-1.5 hover:bg-slate-700/50 transition" title="Upload new picture">
+                    <svg class="w-4 h-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                </button>
+            </div>
+            
+            <div class="flex flex-col gap-2">
+                <label for="dogSelector" class="text-xs font-medium text-gray-400">Select Profile</label>
+                <div class="flex gap-2">
+                    <select id="dogSelector" class="custom-select w-full bg-slate-700/50 border border-slate-600 rounded-lg p-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 transition"></select>
+                    <button id="addProfileBtn" class="bg-sky-600 hover:bg-sky-500 rounded-lg p-2 transition" title="Add New Profile">
+                        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/></svg>
+                    </button>
+                </div>
+            </div>
+            
+            <div id="profileDetails" class="flex flex-col gap-2 text-sm">
+                <div class="bg-rose-200 text-slate-800 p-2 rounded-lg"><span class="font-semibold">Name:</span> <span id="dogName">Tom</span><input id="editName" type="text" class="hidden bg-white/80 text-slate-800 rounded px-2 w-24 ml-1 text-sm"></div>
+                <div class="bg-rose-200 text-slate-800 p-2 rounded-lg"><span class="font-semibold">Age:</span> <span id="dogAge">3 years</span></div>
+                <div class="bg-rose-200 text-slate-800 p-2 rounded-lg"><span class="font-semibold">Breed:</span> <span id="dogBreed">Golden Retriever</span></div>
+                <div class="bg-rose-200 text-slate-800 p-2 rounded-lg"><span class="font-semibold">Duty:</span> <span id="dogDuty">Inspection</span><input id="editDuty" type="text" class="hidden bg-white/80 text-slate-800 rounded px-2 w-24 ml-1 text-sm"></div>
+            </div>
+            <div class="mt-auto flex flex-col gap-2 pt-4">
+                 <button id="breedNotesBtn" class="text-xs bg-teal-600/50 hover:bg-teal-600/70 text-white font-semibold py-2 px-3 rounded-full transition w-full">Breed Notes</button>
+                 <button id="breedInsightsBtn" class="text-xs bg-purple-600/50 hover:bg-purple-600/70 text-white font-semibold py-2 px-3 rounded-full transition w-full">✨ Get AI Breed Insights</button>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Center Column: Main Vitals and Location -->
+    <main class="flex-grow flex flex-col gap-6">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <!-- Health Status -->
+            <div class="card card-delay-2 bg-slate-800/50 rounded-2xl p-6">
+                <div class="grid grid-cols-2 gap-4">
+                    <span class="font-semibold">Weather:</span><span id="weatherStatus" class="font-bold text-green-400">Normal</span>
+                    <span class="font-semibold">Body temp:</span><span id="bodyTempStatus" class="font-bold text-green-400">Normal</span>
+                    <span class="font-semibold">Pulse:</span><span id="pulseStatus" class="font-bold text-green-400">Normal</span>
+                    <span class="font-semibold">SpO2:</span><span id="spo2Status" class="font-bold text-red-500">Critical !</span>
+                </div>
+            </div>
+            <!-- Alert Box -->
+            <div id="alertBox" class="card card-delay-2 bg-red-900/60 border border-red-700 rounded-2xl p-6 flex flex-col items-start">
+                <div>
+                    <h3 class="font-bold text-lg text-red-300">Alert !!</h3>
+                    <p id="alertMessage" class="text-red-300">The oxygen level is below normal. Ensure the dog has access to fresh air and is not over-exerting. If levels do not improve, consult a vet immediately.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Location Section -->
+        <div class="card card-delay-3 flex-grow bg-slate-800/50 rounded-2xl p-6 flex flex-col">
+             <div class="flex justify-between items-center mb-4">
+                <h2 class="text-2xl font-bold">Location</h2>
+                <div class="flex gap-2">
+                    <button class="bg-white/10 hover:bg-white/20 backdrop-blur-sm text-white font-semibold py-2 px-4 rounded-lg shadow-lg transition text-sm">Timeline</button>
+                    <button class="bg-white/10 hover:bg-white/20 backdrop-blur-sm text-white font-semibold py-2 px-4 rounded-lg shadow-lg transition text-sm">Export</button>
+                </div>
+            </div>
+            <div class="grid grid-cols-2 gap-x-8 gap-y-2 text-sm mb-4">
+                <span>Longitude: <span id="longitude">--</span></span><span>Area: sector-91</span>
+                <span>Latitude: <span id="latitude">--</span></span><span>City: Mumbai</span>
+                <span>Timestamp: <span id="timestamp">--</span></span><span>Country: India</span>
+            </div>
+            <div class="flex-grow bg-gray-600 rounded-lg overflow-hidden relative">
+                <!-- Live Google Map container -->
+                <div id="map" class="w-full h-full bg-slate-900 flex items-center justify-center">
+                    <p class="text-slate-400">Loading Map...</p>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Right Column: Parameters & Graph -->
+    <aside class="flex flex-col gap-6 w-full max-w-sm">
+        <div class="card card-delay-4">
+            <h2 class="text-2xl font-bold text-center mb-4">Parameter</h2>
+            <div class="grid grid-cols-2 gap-4">
+                <div class="parameter-card bg-slate-800/50 rounded-2xl p-4 flex items-center gap-4">
+                    <div class="relative w-12 h-12 flex items-center justify-center">
+                        <svg class="w-10 h-10 text-yellow-300 sun-rotate absolute" fill="currentColor" viewBox="0 0 20 20"><path d="M10 2a1 1 0 011 1v1a1 1 0 11-2 0V3a1 1 0 011-1zm4 8a4 4 0 11-8 0 4 4 0 018 0z"/><path d="M10 4a6 6 0 100 12 6 6 0 000-12zM2 10a8 8 0 1116 0 8 8 0 01-16 0z"/><path d="M10 18a1 1 0 01-1-1v-1a1 1 0 112 0v1a1 1 0 01-1 1zM5.05 5.05a1 1 0 011.414 0l.707.707a1 1 0 01-1.414 1.414l-.707-.707a1 1 0 010-1.414zM13.536 14.95a1 1 0 011.414 0l.707.707a1 1 0 01-1.414 1.414l-.707-.707a1 1 0 010-1.414zM18 10a1 1 0 01-1 1h-1a1 1 0 110-2h1a1 1 0 011 1zM3 10a1 1 0 01-1 1H1a1 1 0 110-2h1a1 1 0 011 1zM5.05 14.95a1 1 0 010-1.414l.707-.707a1 1 0 011.414 1.414l-.707.707a1 1 0 01-1.414 0zM13.536 5.05a1 1 0 010-1.414l.707-.707a1 1 0 011.414 1.414l-.707.707a1 1 0 01-1.414 0z"/></svg>
+                        <svg class="w-8 h-8 text-sky-100 cloud-drift absolute" fill="currentColor" viewBox="0 0 20 20"><path d="M17.293 8.293A4.5 4.5 0 0013.5 4a4.5 4.5 0 00-4.243 3.255A5 5 0 006.5 7a5.001 5.001 0 00-1.293 9.707A4.5 4.5 0 009.5 18h4a4.5 4.5 0 003.793-2.207A2.993 2.993 0 0018 13.5c0-.98-.46-1.85-1.18-2.457A3.013 3.013 0 0017.293 8.293z"/></svg>
+                    </div>
+                    <div><p class="font-semibold">Weather</p><p id="weatherParam" class="text-2xl font-bold">25 °C</p></div>
+                </div>
+                <div class="parameter-card bg-slate-800/50 rounded-2xl p-4 flex items-center gap-4">
+                     <svg class="w-12 h-12 text-red-300" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 11-3 0m3 0a1.5 1.5 0 10-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-9.75 0h9.75" /></svg>
+                    <div><p class="font-semibold">Body temp.</p><p id="bodyTempParam" class="text-2xl font-bold">36 °C</p></div>
+                </div>
+                <div class="parameter-card bg-slate-800/50 rounded-2xl p-4 flex items-center gap-4">
+                    <div class="w-12 h-12 flex items-center justify-center">
+                        <svg class="w-10 h-10 text-pink-400 heart-beat" fill="currentColor" viewBox="0 0 20 20">
+                            <path fill-rule="evenodd" d="M3.172 5.172a4 4 0 015.656 0L10 6.343l1.172-1.171a4 4 0 115.656 5.656L10 17.657l-6.828-6.829a4 4 0 010-5.656z" clip-rule="evenodd" />
+                        </svg>
+                    </div>
+                    <div><p class="font-semibold">Pulse</p><p id="pulseParam" class="text-2xl font-bold">72 BPM</p></div>
+                </div>
+                <div class="parameter-card bg-slate-800/50 rounded-2xl p-4 flex items-center gap-4">
+                    <div class="w-12 h-12 flex items-center justify-center">
+                        <div class="relative w-10 h-10">
+                             <svg class="w-full h-full text-emerald-400 absolute spo2-ripple" fill="currentColor" viewBox="0 0 20 20"><path d="M10 18a8 8 0 100-16 8 8 0 000 16zM7 9a1 1 0 000 2h6a1 1 0 100-2H7z"/></svg>
+                             <svg class="w-full h-full text-emerald-200 absolute" fill="currentColor" viewBox="0 0 20 20"><path d="M10 18a8 8 0 100-16 8 8 0 000 16zM7 9a1 1 0 000 2h6a1 1 0 100-2H7z"/></svg>
+                             <span class="absolute inset-0 flex items-center justify-center text-white font-bold text-sm">O₂</span>
+                        </div>
+                    </div>
+                    <div><p class="font-semibold">SpO2</p><p id="spo2Param" class="text-2xl font-bold">98.5 %</p></div>
+                </div>
+            </div>
+        </div>
+         <div class="card card-delay-4 flex-grow bg-slate-800/50 rounded-2xl p-4 flex flex-col gap-2 min-h-0">
+            <div class="flex justify-between items-center px-2">
+                <select id="graphParamSelector" class="custom-select bg-slate-700/50 border border-slate-600 rounded-lg p-1 text-xs focus:outline-none focus:ring-2 focus:ring-sky-500 transition">
+                    <option value="all" selected>All Vitals</option>
+                    <option value="temp">Temperature</option>
+                    <option value="pulse">Pulse</option>
+                    <option value="spo2">SpO2</option>
+                    <option value="weather">Weather</option>
+                </select>
+                <select id="timeRangeSelector" class="custom-select bg-slate-700/50 border border-slate-600 rounded-lg p-1 text-xs focus:outline-none focus:ring-2 focus:ring-sky-500 transition">
+                    <option value="live" selected>Live</option>
+                    <option value="hour">Last Hour</option>
+                    <option value="today">Today</option>
+                </select>
+            </div>
+            <div class="flex-grow min-h-0"><canvas id="healthChart"></canvas></div>
+        </div>
+    </aside>
+
+    <!-- Modals Container -->
+    <div id="modalContainer"></div>
+
+    <!-- Firebase SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+    
+    <script>
+        // --- SCRIPT START ---
+        
+        // --- 1. FIREBASE CONFIGURATION ---
+        const firebaseConfig = {
+          apiKey: "AIzaSyAI32bDhDq1NIk0R58-K97iiVDj_3p0EZs",
+          authDomain: "dog-bioelectronics.firebaseapp.com",
+          databaseURL: "https://dog-bioelectronics-default-rtdb.firebaseio.com", 
+          projectId: "dog-bioelectronics",
+          storageBucket: "dog-bioelectronics.appspot.com",
+          messagingSenderId: "647768203039",
+          appId: "1:647768203039:web:0a0812e0f73f57ed289a2a",
+          measurementId: "G-E3YFP4RREP"
+        };
+        
+        // --- 2. INITIALIZE FIREBASE & DB REFERENCE ---
+        firebase.initializeApp(firebaseConfig);
+        const database = firebase.database();
+        const sensorDataRef = database.ref('sensor_data');
+        
+        // --- GEMINI API SETUP ---
+        const apiKey = ""; // Leave empty, Canvas will handle it.
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+
+        async function callGemini(prompt, systemInstruction = "") {
+            const payload = {
+                contents: [{ parts: [{ text: prompt }] }],
+                systemInstruction: systemInstruction ? { parts: [{ text: systemInstruction }] } : undefined
+            };
+
+            try {
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                if (!response.ok) {
+                    throw new Error(`API call failed with status: ${response.status}`);
+                }
+                const result = await response.json();
+                return result.candidates?.[0]?.content?.parts?.[0]?.text || "Sorry, I couldn't get a response.";
+            } catch (error) {
+                console.error("Gemini API Error:", error);
+                return "An error occurred while contacting the AI. Please try again.";
+            }
+        }
+        
+        // --- MODAL FACTORY ---
+        const modalContainer = document.getElementById('modalContainer');
+        
+        function createModal(id, title, content, isImageModal = false) {
+             const modalSize = isImageModal ? 'w-11/12 max-w-4xl h-5/6' : 'max-w-lg';
+            const modalHTML = `
+                <div id="${id}" class="fixed inset-0 bg-black/60 backdrop-blur-sm flex justify-center items-center hidden z-50">
+                    <div class="bg-slate-800 rounded-2xl shadow-xl w-full ${modalSize} flex flex-col h-auto max-h-[90vh]">
+                        <div class="flex justify-between items-center p-4 border-b border-slate-700">
+                            <h3 class="text-xl font-bold text-white">${title}</h3>
+                            <button class="close-modal-btn text-gray-400 hover:text-white text-2xl">&times;</button>
+                        </div>
+                        <div class="modal-content flex-grow p-4 overflow-y-auto">
+                            ${content}
+                        </div>
+                    </div>
+                </div>
+            `;
+            modalContainer.insertAdjacentHTML('beforeend', modalHTML);
+            const modal = document.getElementById(id);
+            modal.addEventListener('click', (e) => {
+                 if(e.target === modal || e.target.classList.contains('close-modal-btn')) {
+                     modal.classList.add('hidden');
+                 }
+            });
+            return modal;
+        }
+
+
+        // --- PROFILE MANAGEMENT ---
+        const dogProfiles = [
+            { id: 1, name: 'Tom', age: '3 years', breed: 'Golden Retriever', duty: 'Inspection', image: 'https://placehold.co/128x128/f97316/ffffff?text=Tom', notes: 'Loves chasing squirrels. Responds well to liver treats.' },
+            { id: 2, name: 'Buddy', age: '5 years', breed: 'Labrador', duty: 'Search & Rescue', image: 'https://placehold.co/128x128/22c55e/ffffff?text=Buddy', notes: 'Excellent swimmer. Allergic to chicken.' },
+            { id: 3, name: 'Lucy', age: '2 years', breed: 'Beagle', duty: 'Sniffer', image: 'https://placehold.co/128x128/8b5cf6/ffffff?text=Lucy', notes: 'Has a very loud bark. Favorite toy is a red ball.' }
+        ];
+        let currentDogId = 1;
+        let isEditMode = false;
+
+        const dogImageEl = document.getElementById('dogImage');
+        const dogSelectorEl = document.getElementById('dogSelector');
+        const addProfileBtn = document.getElementById('addProfileBtn');
+        const dogNameEl = document.getElementById('dogName');
+        const dogAgeEl = document.getElementById('dogAge');
+        const dogBreedEl = document.getElementById('dogBreed');
+        const dogDutyEl = document.getElementById('dogDuty');
+        const editButton = document.getElementById('editButton');
+        const saveButton = document.getElementById('saveButton');
+        const editNameEl = document.getElementById('editName');
+        const editDutyEl = document.getElementById('editDuty');
+        const imageUploadEl = document.getElementById('imageUpload');
+        const uploadButtonEl = document.getElementById('uploadButton');
+        const breedInsightsBtn = document.getElementById('breedInsightsBtn');
+        const breedNotesBtn = document.getElementById('breedNotesBtn');
+
+        function populateDogSelector() {
+            dogSelectorEl.innerHTML = '';
+            dogProfiles.forEach(dog => {
+                const option = document.createElement('option');
+                option.value = dog.id;
+                option.textContent = dog.name;
+                if (dog.id === currentDogId) {
+                    option.selected = true;
+                }
+                dogSelectorEl.appendChild(option);
+            });
+        }
+
+        function renderProfile(dogId) {
+            const dog = dogProfiles.find(p => p.id === parseInt(dogId));
+            if (dog) {
+                currentDogId = dog.id;
+                dogImageEl.src = dog.image;
+                dogNameEl.textContent = dog.name;
+                dogAgeEl.textContent = dog.age;
+                dogBreedEl.textContent = dog.breed;
+                dogDutyEl.textContent = dog.duty;
+            }
+        }
+        
+        function toggleEditMode(edit) {
+            isEditMode = edit;
+            if (isEditMode) {
+                const dog = dogProfiles.find(p => p.id === currentDogId);
+                dogNameEl.classList.add('hidden');
+                editNameEl.classList.remove('hidden');
+                editNameEl.value = dog.name;
+                dogDutyEl.classList.add('hidden');
+                editDutyEl.classList.remove('hidden');
+                editDutyEl.value = dog.duty;
+                editButton.classList.add('hidden');
+                saveButton.classList.remove('hidden');
+            } else {
+                dogNameEl.classList.remove('hidden');
+                editNameEl.classList.add('hidden');
+                dogDutyEl.classList.remove('hidden');
+                editDutyEl.classList.add('hidden');
+                editButton.classList.remove('hidden');
+                saveButton.classList.add('hidden');
+            }
+        }
+
+        dogSelectorEl.addEventListener('change', (e) => {
+            if(isEditMode) toggleEditMode(false);
+            renderProfile(e.target.value);
+        });
+        
+        editButton.addEventListener('click', () => toggleEditMode(true));
+
+        saveButton.addEventListener('click', () => {
+            const dogIndex = dogProfiles.findIndex(p => p.id === currentDogId);
+            if(dogIndex !== -1) {
+                dogProfiles[dogIndex].name = editNameEl.value;
+                dogProfiles[dogIndex].duty = editDutyEl.value;
+                populateDogSelector();
+                renderProfile(currentDogId);
+            }
+            toggleEditMode(false);
+        });
+
+        addProfileBtn.addEventListener('click', () => {
+             if(isEditMode) toggleEditMode(false);
+            const newId = dogProfiles.length > 0 ? Math.max(...dogProfiles.map(d => d.id)) + 1 : 1;
+            const newDog = {
+                id: newId,
+                name: `Dog ${newId}`,
+                age: '1 year',
+                breed: 'Mixed Breed',
+                duty: 'Trainee',
+                image: `https://placehold.co/128x128/3b82f6/ffffff?text=Dog+${newId}`,
+                notes: 'Newly added dog.'
+            };
+            dogProfiles.push(newDog);
+            currentDogId = newId;
+            populateDogSelector();
+            renderProfile(currentDogId);
+        });
+
+        uploadButtonEl.addEventListener('click', () => imageUploadEl.click());
+        imageUploadEl.addEventListener('change', (event) => {
+            const file = event.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const dogIndex = dogProfiles.findIndex(p => p.id === currentDogId);
+                    if (dogIndex !== -1) {
+                        dogProfiles[dogIndex].image = e.target.result;
+                        renderProfile(currentDogId);
+                    }
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+        
+        dogImageEl.addEventListener('click', () => {
+            const modalId = 'imageZoomModal';
+            let modal = document.getElementById(modalId);
+            const modalContent = `<img id="zoomedImage" src="${dogImageEl.src}" class="w-full h-full object-contain rounded-lg">`;
+             if (!modal) {
+                modal = createModal(modalId, `Photo of ${dogNameEl.textContent}`, modalContent, true);
+            } else {
+                modal.querySelector('h3').textContent = `Photo of ${dogNameEl.textContent}`;
+                modal.querySelector('.modal-content').innerHTML = modalContent;
+            }
+            modal.classList.remove('hidden');
+        });
+
+        // --- HEALTH & LOCATION SIMULATION & MAP ---
+        const weatherStatusEl = document.getElementById('weatherStatus');
+        const bodyTempStatusEl = document.getElementById('bodyTempStatus');
+        const pulseStatusEl = document.getElementById('pulseStatus');
+        const spo2StatusEl = document.getElementById('spo2Status');
+        const alertBoxEl = document.getElementById('alertBox');
+        const alertMessageEl = document.getElementById('alertMessage');
+        const weatherParamEl = document.getElementById('weatherParam');
+        const bodyTempParamEl = document.getElementById('bodyTempParam');
+        const pulseParamEl = document.getElementById('pulseParam');
+        const spo2ParamEl = document.getElementById('spo2Param');
+        const longitudeEl = document.getElementById('longitude');
+        const latitudeEl = document.getElementById('latitude');
+        const timestampEl = document.getElementById('timestamp');
+        
+        let healthChartInstance;
+        let map, dogMarker;
+        
+        function updateDashboardWithRealData(data) {
+             const { object_temp, ambient_temp, gps, pulse, spo2 } = data; // Assuming pulse & spo2 are in data
+             
+             weatherParamEl.textContent = `${ambient_temp.toFixed(1)} °C`;
+             bodyTempParamEl.textContent = `${object_temp.toFixed(1)} °C`;
+             pulseParamEl.textContent = `${pulse || 0} BPM`;
+             spo2ParamEl.textContent = `${spo2 || 0} %`;
+
+             const isCriticalTemp = object_temp < 37.5 || object_temp > 39.2;
+             const isCriticalPulse = (pulse || 80) < 60 || (pulse || 80) > 140;
+             const isCriticalSpo2 = (spo2 || 98) < 95;
+
+             updateStatus(bodyTempStatusEl, !isCriticalTemp);
+             updateStatus(pulseStatusEl, !isCriticalPulse);
+             updateStatus(spo2StatusEl, !isCriticalSpo2);
+
+             alertBoxEl.classList.add('hidden');
+             if (isCriticalSpo2) {
+                alertMessageEl.textContent = 'Low SpO2: Ensure the dog has fresh air and is resting. Consult a vet if it persists.';
+                alertBoxEl.classList.remove('hidden');
+             } else if (isCriticalTemp) {
+                alertMessageEl.textContent = `Abnormal Temperature (${object_temp}°C): Provide a comfortable environment. See a vet if it doesn't normalize.`;
+                alertBoxEl.classList.remove('hidden');
+             } else if (isCriticalPulse) {
+                alertMessageEl.textContent = `Abnormal Pulse (${pulse} BPM): Keep the dog calm and monitor. Consult a vet.`;
+                alertBoxEl.classList.remove('hidden');
+             }
+             
+             // Update Chart
+             updateChartData(object_temp, pulse, spo2, ambient_temp);
+             
+             // Update Location
+             latitudeEl.textContent = gps.latitude.toFixed(5);
+             longitudeEl.textContent = gps.longitude.toFixed(5);
+             timestampEl.textContent = new Date(data.timestamp * 1000).toLocaleTimeString();
+             
+             if (map && dogMarker) {
+                 const newPosition = new google.maps.LatLng(gps.latitude, gps.longitude);
+                 dogMarker.setPosition(newPosition);
+                 map.panTo(newPosition);
+            }
+        }
+        
+        function updateStatus(element, isNormal) {
+            if (isNormal) {
+                element.textContent = 'Normal';
+                element.classList.remove('text-red-500');
+                element.classList.add('text-green-400');
+            } else {
+                element.textContent = 'Critical !';
+                element.classList.remove('text-green-400');
+                element.classList.add('text-red-500');
+            }
+        }
+
+        // --- CHART SETUP & UPDATE ---
+        function initChart() {
+             const chartOptions = (yLabel) => ({
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    x: {
+                        type: 'time',
+                        time: { unit: 'second' },
+                        ticks: { display: false, color: '#94a3b8' }, 
+                        grid: { color: 'rgba(100, 116, 139, 0.2)' } 
+                    },
+                    y: { 
+                        grid: { color: 'rgba(100, 116, 139, 0.2)' }, 
+                        ticks: { color: '#94a3b8', font: { size: 10 } },
+                        title: { display: true, text: yLabel, color: '#cbd5e1', font: {size: 10} }
+                    }
+                },
+                plugins: {
+                    legend: {
+                        display: true,
+                        position: 'bottom',
+                        labels: {
+                            color: '#cbd5e1',
+                            font: { size: 10 },
+                            boxWidth: 10,
+                            padding: 10
+                        }
+                    }
+                },
+                animation: { duration: 500 }
+            });
+
+            const healthCtx = document.getElementById('healthChart').getContext('2d');
+            healthChartInstance = new Chart(healthCtx, {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [
+                        { label: 'Body Temp (°C)', data: [], borderColor: '#f87171', backgroundColor: 'rgba(248, 113, 113, 0.1)', fill: true, tension: 0.4, hidden: true },
+                        { label: 'Pulse (BPM)', data: [], borderColor: '#fb923c', backgroundColor: 'rgba(251, 146, 60, 0.1)', fill: true, tension: 0.4, hidden: true },
+                        { label: 'SpO2 (%)', data: [], borderColor: '#4ade80', backgroundColor: 'rgba(74, 222, 128, 0.1)', fill: true, tension: 0.4, hidden: true },
+                        { label: 'Weather (°C)', data: [], borderColor: '#60a5fa', backgroundColor: 'rgba(96, 165, 250, 0.1)', fill: true, tension: 0.4, hidden: true }
+                    ]
+                },
+                options: chartOptions('Vitals')
+            });
+            // Initially show all
+             healthChartInstance.data.datasets.forEach(ds => ds.hidden = false);
+             healthChartInstance.update();
+        }
+        
+        function updateChartData(temp, pulse, spo2, ambientTemp) {
+            if (!healthChartInstance || document.getElementById('timeRangeSelector').value !== 'live') return;
+            const now = Date.now();
+            
+            const datasets = healthChartInstance.data.datasets;
+            
+            healthChartInstance.data.labels.push(now);
+            datasets[0].data.push(temp);
+            datasets[1].data.push(pulse);
+            datasets[2].data.push(spo2);
+            datasets[3].data.push(ambientTemp);
+
+            if (healthChartInstance.data.labels.length > 20) {
+                healthChartInstance.data.labels.shift();
+                datasets.forEach(dataset => dataset.data.shift());
+            }
+            healthChartInstance.update('quiet');
+        }
+
+        document.getElementById('graphParamSelector').addEventListener('change', (e) => {
+            const graphType = e.target.value;
+            if (!healthChartInstance) return;
+            
+            const datasets = healthChartInstance.data.datasets;
+            let yLabel = 'Vitals';
+            
+            datasets.forEach((ds, index) => {
+                const type = ['temp', 'pulse', 'spo2', 'weather'][index];
+                ds.hidden = graphType !== 'all' && graphType !== type;
+            });
+
+            if (graphType === 'temp' || graphType === 'weather') yLabel = '°C';
+            if (graphType === 'pulse') yLabel = 'BPM';
+            if (graphType === 'spo2') yLabel = '%';
+            if (graphType === 'all') yLabel = 'All Vitals';
+            
+            healthChartInstance.options.scales.y.title.text = yLabel;
+            healthChartInstance.options.plugins.legend.display = (graphType === 'all');
+            healthChartInstance.update();
+        });
+        
+        // --- GEMINI & MODAL LOGIC ---
+        breedInsightsBtn.addEventListener('click', async () => {
+            const dog = dogProfiles.find(p => p.id === currentDogId);
+            const modalId = 'breedInsightsModal';
+            let modal = document.getElementById(modalId);
+            const modalContent = '<div class="modal-body text-center text-white">Loading insights...</div>';
+            
+            if (!modal) {
+                modal = createModal(modalId, `✨ AI Insights for ${dog.breed}s`, modalContent);
+            } else {
+                 modal.querySelector('h3').textContent = `✨ AI Insights for ${dog.breed}s`;
+                 modal.querySelector('.modal-body').innerHTML = 'Loading insights...';
+            }
+            modal.classList.remove('hidden');
+
+            const prompt = `Provide helpful tips for my dog, a ${dog.breed}. Structure the response in clear, separate sections using HTML. Use <h4> with TailwindCSS classes 'font-bold text-sky-300 mt-4 mb-2' for headings like 'Diet & Nutrition', 'Exercise Needs', and 'Living Environment & Grooming'. Under each heading, provide 3-4 specific, actionable bullet points in a <ul> list with the class 'list-disc list-inside text-left text-gray-300 space-y-1'. The advice should be practical and easy for a dog owner to follow. Conclude with a disclaimer to consult a professional vet.`;
+            
+            const result = await callGemini(prompt);
+            modal.querySelector('.modal-body').innerHTML = result;
+        });
+
+        breedNotesBtn.addEventListener('click', () => {
+            const dog = dogProfiles.find(p => p.id === currentDogId);
+            const modalId = 'breedNotesModal';
+            let modal = document.getElementById(modalId);
+            const modalContent = `
+                <div class="space-y-4">
+                    <p id="notesDisplay" class="text-gray-300 whitespace-pre-wrap">${dog.notes}</p>
+                    <textarea id="notesEditor" class="w-full bg-slate-700/50 border border-slate-600 rounded-lg p-2 focus:outline-none focus:ring-2 focus:ring-sky-500 transition hidden h-40">${dog.notes}</textarea>
+                    <div class="flex justify-end gap-2">
+                         <button id="editNotesBtn" class="bg-sky-600/50 hover:bg-sky-600/70 text-white font-semibold py-2 px-4 rounded-lg transition">Edit</button>
+                         <button id="saveNotesBtn" class="bg-green-600/50 hover:bg-green-600/70 text-white font-semibold py-2 px-4 rounded-lg transition hidden">Save</button>
+                    </div>
+                </div>
+            `;
+            if(!modal) {
+                modal = createModal(modalId, `Notes for ${dog.name}`, modalContent);
+            } else {
+                modal.querySelector('h3').textContent = `Notes for ${dog.name}`;
+                modal.querySelector('.modal-content').innerHTML = modalContent;
+            }
+
+            const display = modal.querySelector('#notesDisplay');
+            const editor = modal.querySelector('#notesEditor');
+            const editBtn = modal.querySelector('#editNotesBtn');
+            const saveBtn = modal.querySelector('#saveNotesBtn');
+
+            editBtn.addEventListener('click', () => {
+                display.classList.add('hidden');
+                editor.classList.remove('hidden');
+                editBtn.classList.add('hidden');
+                saveBtn.classList.remove('hidden');
+            });
+
+            saveBtn.addEventListener('click', () => {
+                const newNotes = editor.value;
+                const dogIndex = dogProfiles.findIndex(p => p.id === currentDogId);
+                dogProfiles[dogIndex].notes = newNotes;
+
+                display.textContent = newNotes;
+                display.classList.remove('hidden');
+                editor.classList.add('hidden');
+                editBtn.classList.remove('hidden');
+                saveBtn.classList.add('hidden');
+            });
+            
+            modal.classList.remove('hidden');
+        });
+        
+        function initMap() {
+            try {
+                const mapStyle = [
+                    { elementType: "geometry", stylers: [{ color: "#242f3e" }] }, { elementType: "labels.text.stroke", stylers: [{ color: "#242f3e" }] }, { elementType: "labels.text.fill", stylers: [{ color: "#746855" }] },
+                    { featureType: "administrative.locality", elementType: "labels.text.fill", stylers: [{ color: "#d59563" }] }, { featureType: "poi", elementType: "labels.text.fill", stylers: [{ color: "#d59563" }] },
+                    { featureType: "poi.park", elementType: "geometry", stylers: [{ color: "#263c3f" }] }, { featureType: "poi.park", elementType: "labels.text.fill", stylers: [{ color: "#6b9a76" }] },
+                    { featureType: "road", elementType: "geometry", stylers: [{ color: "#38414e" }] }, { featureType: "road", elementType: "geometry.stroke", stylers: [{ color: "#212a37" }] },
+                    { featureType: "road", elementType: "labels.text.fill", stylers: [{ color: "#9ca5b3" }] }, { featureType: "road.highway", elementType: "geometry", stylers: [{ color: "#746855" }] },
+                    { featureType: "road.highway", elementType: "geometry.stroke", stylers: [{ color: "#1f2835" }] }, { featureType: "road.highway", elementType: "labels.text.fill", stylers: [{ color: "#f3d19c" }] },
+                    { featureType: "transit", elementType: "geometry", stylers: [{ color: "#2f3948" }] }, { featureType: "transit.station", elementType: "labels.text.fill", stylers: [{ color: "#d59563" }] },
+                    { featureType: "water", elementType: "geometry", stylers: [{ color: "#17263c" }] }, { featureType: "water", elementType: "labels.text.fill", stylers: [{ color: "#515c6d" }] }, { featureType: "water", elementType: "labels.text.stroke", stylers: [{ color: "#17263c" }] },
+                ];
+                
+                map = new google.maps.Map(document.getElementById("map"), {
+                    center: { lat: currentLat, lng: currentLng },
+                    zoom: 15,
+                    styles: mapStyle,
+                    disableDefaultUI: true
+                });
+
+                dogMarker = new google.maps.Marker({
+                    position: { lat: currentLat, lng: currentLng },
+                    map: map,
+                    title: "Tom's Location",
+                     icon: {
+                        path: google.maps.SymbolPath.CIRCLE,
+                        scale: 8,
+                        fillColor: "#f97316",
+                        fillOpacity: 1,
+                        strokeColor: "#ffffff",
+                        strokeWeight: 2,
+                    }
+                });
+            } catch (error) {
+                console.error("Google Maps failed to initialize:", error);
+                document.getElementById('map').innerHTML = '<div class="w-full h-full flex items-center justify-center"><img src="https://images.unsplash.com/photo-1566895349503-a6a9b9a19c15?q=80&w=2070&auto=format&fit=crop" class="w-full h-full object-cover opacity-70" alt="Map could not be loaded"></div>';
+            }
+        }
+
+
+        // --- INITIALIZATION ---
+        document.addEventListener('DOMContentLoaded', () => {
+            populateDogSelector();
+            renderProfile(currentDogId);
+            initChart();
+            
+            // Firebase listener replaces the simulation interval
+            sensorDataRef.limitToLast(1).on('child_added', (snapshot) => {
+                const latestData = snapshot.val();
+                if (latestData) {
+                    updateDashboardWithRealData(latestData);
+                }
+            });
+        });
+    </script>
+    <!-- IMPORTANT: Replace YOUR_API_KEY with your actual Google Maps API key for the map to work. -->
+    <script async defer src="https://maps.googleapis.com/maps/api/js?key=YOUR_API_KEY&callback=initMap"></script>
+</body>
+</html>
+
